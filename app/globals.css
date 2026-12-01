@@ -154,6 +154,11 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .hero h1{font:700 clamp(40px,5vw,72px)/1.04 var(--display);letter-spacing:-.03em;text-wrap:balance}
 .hero h1 .h1-l1,.hero h1 .h1-l2{white-space:nowrap}
 @media(max-width:560px){.hero h1 .h1-l1,.hero h1 .h1-l2{white-space:normal}}
+/* the homepage headline on a phone ("Premium Content," over "On-Demand & On-Brand", December 1, 2026): the first line stays whole
+   down to a 320px screen (it is 7.7em wide in Host Grotesk and 8.36em in the fallback face; the type size gives it 8.5em of the
+   column), and the second folds once, before the ampersand, never at a hyphen. From 476px up the headline is its two lines. */
+.hero h1 .nb{white-space:nowrap}
+@media(max-width:560px){.hero--home h1{font-size:min(40px,calc((100vw - 40px)/8.5))}.hero--home h1 .h1-l1{white-space:nowrap}}
 /* the second line: Birdline blue, lifted a shade so it holds on the navy */
 .hero h1 .ai,.h2 .ai{color:#5b7bff}
 .h2 .nowrap{white-space:nowrap}

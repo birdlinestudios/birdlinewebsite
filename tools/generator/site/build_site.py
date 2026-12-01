@@ -2029,7 +2029,7 @@ def home_page(artifact):
             inner = re.sub(r'(<span class="cs-media"><img src="\{\{ROOT\}\}img/%s[^>]*>)' % re.escape(asset(_c['cover'])), lambda m: m.group(1) + cover_loop(_slug), inner, count=1)
     page = '<div class="page">\n' + header + '\n<main>\n' + inner + '\n</main>\n' + footer + '\n' + LIGHTBOX + '\n' + BOOK + '\n</div>'
     page = relink(page, '', True, hashes=artifact)
-    title = 'Birdline: Unlimited Deliverables. One Production Workspace.'
+    title = 'Birdline: Premium Content, On-Demand & On-Brand'   # the headline of the hero (body.html); the share card draws the same words
     description = ('Birdline pairs a premium creative studio with a production workspace: unlimited deliverables every month, '
                    'and the revenue every production earned, in one place.')
     if NEXT and not artifact:
@@ -2041,7 +2041,7 @@ def home_page(artifact):
                 % (FONTS, style, page, script, router))
     return ('<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
             '<title>%s</title>\n<meta name="description" content="%s">\n%s\n<style>\n%s</style>\n</head>\n<body>\n%s\n<script>\n%s</script>\n</body>\n</html>\n'
-            % (title, description, FONTS, style, page, script))
+            % (esc(title), esc(description), FONTS, style, page, script))
 
 pages = {'index.html': home_page(False), 'index-artifact.html': home_page(True), 'portfolio.html': portfolio_page(), 'case-studies.html': index_page(), 'packages.html': packages_page(), 'about.html': about_page(), 'workspace.html': workspace_page()}
 for slug in ORDER:

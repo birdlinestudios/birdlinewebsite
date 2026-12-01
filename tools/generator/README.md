@@ -4,8 +4,12 @@ Python scripts that write the Birdline site's content from a handful of source f
 
 ```bash
 npm run content
-# = BIRDLINE_NEXT=. python3 tools/generator/site/build_site.py tools/generator/assets .generator-out
+# = rm -rf .generator-out && BIRDLINE_NEXT=. python3 tools/generator/site/build_site.py tools/generator/assets .generator-out
 ```
+
+The scratch folder is cleared first on purpose. The build gives an image a `srcset` only if its file is already in the scratch
+folder when the page is written, so a run over a leftover folder marks up a few more images than a clean run does (and writes
+their resized copies). Everything committed here came from a clean run; clearing the folder keeps every run the same.
 
 `build_site.py` builds the classic static site into `.generator-out/` (ignored by git; kept for reference and for the
 claude.ai artifact of the design) and, because `BIRDLINE_NEXT` points at the project, also writes what the Next.js app

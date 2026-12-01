@@ -5,8 +5,9 @@ out/
 *.tsbuildinfo
 next-env.d.ts
 
-# the generator's scratch output (npm run content)
+# the generator's scratch output (npm run content) and its cache of resized images
 .generator-out/
+tools/generator/site/.variants/
 __pycache__/
 
 # local environment and Vercel's project link

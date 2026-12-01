@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "content": "BIRDLINE_NEXT=. python3 tools/generator/site/build_site.py tools/generator/assets .generator-out",
+    "content": "rm -rf .generator-out && BIRDLINE_NEXT=. python3 tools/generator/site/build_site.py tools/generator/assets .generator-out",
     "videos:upload": "bash scripts/upload-videos.sh",
     "vercel:setup": "bash scripts/setup-vercel.sh"
   },
