@@ -234,6 +234,34 @@ To turn the emails on: sign up at resend.com with the address that should receiv
 `RESEND_API_KEY` under the project's Settings → Environment Variables (Production and Preview), and redeploy. Submit the form
 once on the live site to confirm the email arrives (the reply-to is the visitor's address, so replying reaches them directly).
 
+### Meta tracking
+
+The site reports to the **Birdline Pixel** (`863045888770736`, `META_PIXEL_ID` in `lib/site.ts`), so Meta ads can measure and
+optimize for Studios call requests:
+
+| Event | When | Sent from |
+| --- | --- | --- |
+| `PageView` | Every page load | Meta's base code in `app/layout.tsx` |
+| `Lead` | A call request passes the form's checks | The browser (`birdline.js`) **and** the server (`/api/book` → Conversions API, `lib/meta.ts`), with one event ID, so Meta counts it once |
+| `Schedule` | Calendly confirms the booking (`calendly.event_scheduled`) | The browser (`birdline.js`) |
+
+The ad that brought the visitor (`utm_*` and `fbclid` on the landing address) is kept in the browser for 90 days
+(`localStorage`, `birdline:attribution`). It is added to the team's email (Ad source, Campaign, Ad set, Ad) and passed to Calendly,
+which saves it with the booking; without an ad, Calendly gets `utm_source=website&utm_medium=book-a-call` as before.
+
+| Variable | Meaning |
+| --- | --- |
+| `META_CAPI_ACCESS_TOKEN` | Events Manager → Birdline Pixel → Settings → Conversions API → **Generate access token**. Without it the Lead reaches Meta from the browser only. |
+| `META_TEST_EVENT_CODE` | Optional, while testing: the code from Events Manager → **Test events**. Remove it afterwards, or real leads keep landing in the test view. |
+| `NEXT_PUBLIC_META_PIXEL_ID` | Optional: another pixel than the Birdline Pixel. |
+| `META_GRAPH_VERSION` | Optional: another Graph API version than `v26.0`. |
+
+To test: copy the code from Events Manager → Birdline Pixel → Test events, add it as `META_TEST_EVENT_CODE` for Preview, redeploy
+the preview, and book a call there with Test events open. `PageView`, `Lead` (from the browser and the server, marked as
+deduplicated) and `Schedule` should each show up once. Then remove the variable. For ads, create two custom conversions on the
+Birdline Pixel: "Studios - Call request" (`Lead`) and "Studios - Booked call" (`Schedule`), both on URLs containing
+`birdlinestudios.com`.
+
 ## Putting new web encodes into the video store
 
 `POST /api/blob/sync` copies a file from a Vercel Sandbox or from the store itself into the store under a given name (`{"src": "https://…", "name": "x.mp4"}` with the header `x-sync-key: $BLOB_SYNC_SECRET`). The store's write token stays in the deployment; the caller also has to be signed in to the team, since the deployment is protected. Encode on a sandbox with ffmpeg (libx264 veryfast, crf 25, long edge 1280, aac 96k, faststart), serve the files on an exposed port, and call the route once per file.

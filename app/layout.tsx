@@ -9,8 +9,17 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import { createElement } from "react";
 import { chrome, type Part } from "@/lib/content";
-import { SITE_URL } from "@/lib/site";
+import { META_PIXEL_ID, SITE_URL } from "@/lib/site";
 import "./globals.css";
+
+// Meta's pixel base code, verbatim apart from the ID: it loads fbevents.js and records a PageView. Every page here is a full page load
+// (the links are plain <a> tags), so each page view runs it once.
+const META_PIXEL =
+  "!function(f,b,e,v,n,t,s)\n{if(f.fbq)return;n=f.fbq=function(){n.callMethod?\nn.callMethod.apply(n,arguments):n.queue.push(arguments)};\n" +
+  "if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';\nn.queue=[];t=b.createElement(e);t.async=!0;\n" +
+  "t.src=v;s=b.getElementsByTagName(e)[0];\ns.parentNode.insertBefore(t,s)}(window, document,'script',\n" +
+  "'https://connect.facebook.net/en_US/fbevents.js');\n" +
+  `fbq('init', '${META_PIXEL_ID}');\nfbq('track', 'PageView');`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL), // every absolute URL in the metadata is made against this (lib/site.ts)
@@ -54,6 +63,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               "window.dataLayer = window.dataLayer || [];\nfunction gtag(){dataLayer.push(arguments);}\ngtag('js', new Date());\n\ngtag('config', 'AW-18369278264');",
           }}
         />
+        {/* The Meta pixel (META_PIXEL_ID, lib/site.ts), in <head> as Meta's install steps ask (December 3, 2026), so Meta ads can
+            measure and optimize for Studios call requests. The booking events, Lead and Schedule, are sent from public/js/birdline.js;
+            the same Lead also goes to Meta from /api/book. The <noscript> image at the end of <body> is Meta's fallback. */}
+        <script dangerouslySetInnerHTML={{ __html: META_PIXEL }} />
         {c.fonts.map((href) => (
           <link key={href} rel="preload" href={href} as="font" type="font/woff2" crossOrigin="anonymous" />
         ))}
@@ -73,6 +86,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             navigations count as page views through the stream's enhanced measurement (page changes on history events, on by
             default). If a GA4 tag is ever added to GTM-5P37SSRM, take this out, or page views double. */}
         <GoogleAnalytics gaId="G-NYB8HESJB3" />
+        <noscript>
+          <img height="1" width="1" alt="" style={{ display: "none" }} src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`} />
+        </noscript>
       </body>
     </html>
   );

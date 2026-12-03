@@ -206,6 +206,54 @@ function enhance(doc) {
   function field(form, name) { return form.querySelector('[name="' + name + '"]'); }
   function value(form, name) { var f = field(form, name); return f ? f.value.trim() : ''; }
   function firstName(name) { return name.trim().split(/\s+/)[0] || ''; }
+
+  // Meta ads tracking (December 3, 2026). The Meta pixel loads with every page (app/layout.tsx); this sends its two booking events:
+  // Lead when a call request passes the form's checks (/api/book sends the same Lead from the server with the same event ID, so Meta
+  // counts it once) and Schedule when Calendly confirms the booking. The ad that brought the visitor (utm_* and fbclid on the landing
+  // address) is kept for 90 days and goes with the request, into the team's email and into Calendly.
+  var ATTRIBUTION_KEY = 'birdline:attribution', ATTRIBUTION_DAYS = 90;
+  var ATTRIBUTION_FIELDS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid'];
+  var UTM_FIELDS = ATTRIBUTION_FIELDS.slice(0, 5);
+  (function keepAttribution() {
+    var params, found = {}, any = false;
+    try { params = new win.URLSearchParams(win.location.search); } catch (err) { return; }
+    ATTRIBUTION_FIELDS.forEach(function (k) { var v = params.get(k); if (v) { found[k] = v.slice(0, k === 'fbclid' ? 500 : 200); any = true; } });
+    if (!any) return;
+    found.ts = Date.now(); found.landing = win.location.pathname;
+    try { win.localStorage.setItem(ATTRIBUTION_KEY, JSON.stringify(found)); } catch (err) {}
+  })();
+  function readAttribution() {
+    try {
+      var saved = JSON.parse(win.localStorage.getItem(ATTRIBUTION_KEY) || 'null');
+      if (saved && typeof saved.ts === 'number' && Date.now() - saved.ts < ATTRIBUTION_DAYS * 864e5) return saved;
+    } catch (err) {}
+    return null;
+  }
+  // the UTM parameters Calendly saves with the booking: the ad's when the visitor came from one, else the site's own
+  function calendlyUtm(lead) {
+    var a = lead && lead.attribution, out = '';
+    if (a && a.utm_source) UTM_FIELDS.forEach(function (k) { if (a[k]) out += '&' + k + '=' + encodeURIComponent(a[k]); });
+    return out || '&utm_source=website&utm_medium=book-a-call';
+  }
+  function eventId() {
+    try { if (win.crypto && win.crypto.randomUUID) return win.crypto.randomUUID(); } catch (err) {}
+    return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  }
+  function metaTrack(name, params, id) {
+    try { if (typeof win.fbq === 'function') win.fbq('track', name, params || {}, id ? { eventID: id } : {}); } catch (err) {}
+  }
+  var lastLead = null, scheduled = '';
+  // Calendly posts calendly.event_scheduled to the page from its frame once a time is booked: that is the Schedule event
+  function onCalendly(e) {
+    if (e.origin !== 'https://calendly.com' || !e.data || e.data.event !== 'calendly.event_scheduled') return;
+    var id = (lastLead ? lastLead.event_id : eventId()) + '-schedule';
+    if (scheduled === id) return;   // once per booking
+    scheduled = id;
+    metaTrack('Schedule', { content_name: 'Exploratory call' }, id);
+  }
+  win.addEventListener('message', onCalendly);
+  undo.push(function () { win.removeEventListener('message', onCalendly); });
+
   // checks a lead form; returns the first bad field or null, and writes the message
   function check(form) {
     var msg = form.querySelector('[data-lead-msg]'), bad = null, text = '';
@@ -224,14 +272,13 @@ function enhance(doc) {
     var source = value(form, 'source'), other = value(form, 'source_other');
     return { name: value(form, 'name'), email: value(form, 'email'), company: value(form, 'company'), size: value(form, 'size'),
              source: source === 'Other' && other ? 'Other: ' + other : (source || other), website: value(form, 'website'),
-             page: win.location.pathname + win.location.hash, referrer: doc.referrer || '' };
+             page: win.location.pathname + win.location.hash, referrer: doc.referrer || '', url: win.location.href.split('#')[0] };
   }
   // sends the details; always calls done, because the calendar must open whether or not the email went out
-  function sendLead(form, done) {
+  function sendLead(form, payload, done) {
     var btn = form.querySelector('button[type="submit"]'), label = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = 'One moment…'; }
     var finish = function (res) { if (btn) { btn.disabled = false; btn.textContent = label; } done(res || {}); };
-    var payload = leadData(form);
     if (!win.fetch) return finish({ ok: false });
     win.fetch('/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       .then(function (r) { return r.json().then(function (j) { return j; }, function () { return { ok: r.ok }; }); })
@@ -252,11 +299,11 @@ function enhance(doc) {
     if (step === 'calendar' && lead) {
       var first = bookDialog.querySelector('[data-book-first]'), frame = bookDialog.querySelector('[data-book-cal]'), link = bookDialog.querySelector('[data-book-cal-link]');
       var url = CALENDLY + '?hide_gdpr_banner=1&embed_type=Inline&embed_domain=' + encodeURIComponent(win.location.hostname) +
-                '&name=' + encodeURIComponent(lead.name) + '&email=' + encodeURIComponent(lead.email) + '&utm_source=website&utm_medium=book-a-call' +
+                '&name=' + encodeURIComponent(lead.name) + '&email=' + encodeURIComponent(lead.email) + calendlyUtm(lead) +
                 '&primary_color=2547d0&text_color=0b1220&background_color=ffffff';
       if (first) first.textContent = lead.name ? ', ' + firstName(lead.name) : '';
       if (frame && frame.getAttribute('src') !== url) frame.setAttribute('src', url);
-      if (link) link.setAttribute('href', CALENDLY + '?name=' + encodeURIComponent(lead.name) + '&email=' + encodeURIComponent(lead.email));
+      if (link) link.setAttribute('href', CALENDLY + '?name=' + encodeURIComponent(lead.name) + '&email=' + encodeURIComponent(lead.email) + calendlyUtm(lead));
     }
     bookStep(step);
     if (!bookDialog.open) bookDialog.showModal();
@@ -286,9 +333,13 @@ function enhance(doc) {
     e.preventDefault();
     var bad = check(form);
     if (bad) { bad.focus(); return; }
-    var lead = leadData(form), msg = form.querySelector('[data-lead-msg]');
-    sendLead(form, function () {
-      if (!openBook('calendar', lead)) { win.open(CALENDLY + '?name=' + encodeURIComponent(lead.name) + '&email=' + encodeURIComponent(lead.email), '_blank', 'noopener'); }
+    var lead = leadData(form), msg = form.querySelector('[data-lead-msg]'), attribution = readAttribution();
+    lead.event_id = eventId();
+    if (attribution) lead.attribution = attribution;
+    lastLead = lead; scheduled = '';
+    if (!lead.website) metaTrack('Lead', { content_name: 'Book a call' }, lead.event_id);   // a filled honeypot is a bot
+    sendLead(form, lead, function () {
+      if (!openBook('calendar', lead)) { win.open(CALENDLY + '?name=' + encodeURIComponent(lead.name) + '&email=' + encodeURIComponent(lead.email) + calendlyUtm(lead), '_blank', 'noopener'); }
       if (msg && !form.hasAttribute('data-book-form')) { msg.textContent = 'Thanks, ' + firstName(lead.name) + '. Pick a time in the calendar.'; msg.classList.remove('is-error'); }
     });
   });
