@@ -44,6 +44,8 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .on-dark .sub{color:var(--on-navy-2)}
 /* a sub that is allowed the full head width, so a two-sentence line sets on two lines rather than three */
 .sub--wide{max-width:980px}
+.sub .nobr{white-space:nowrap}
+.sub--two{text-wrap:balance}
 /* the trademark mark after ROPS: small, raised, never changing the line height */
 .mark-tm{display:inline;font-size:.62em;font-weight:600;line-height:0;vertical-align:.55em;letter-spacing:0;margin-left:.08em}
 .note{font-size:15px;line-height:1.5;color:var(--muted)}
